@@ -517,6 +517,37 @@
       return url;
     }
 
+    function websitePreviewUrl(url, width = 600) {
+      return `https://s.wordpress.com/mshots/v1/${encodeURIComponent(url)}?w=${width}`;
+    }
+
+    // Website preview is only meaningful for actual web pages.
+    // Social-media posts, design-tool links, video hosts etc. get the placeholder icon.
+    function isWebsiteUrl(url) {
+      if (!url) return false;
+      try {
+        const host = new URL(url).hostname.toLowerCase();
+        const skipHosts = [
+          "instagram.com",
+          "figma.com",
+          "youtube.com",
+          "youtu.be",
+          "vimeo.com",
+          "twitter.com",
+          "x.com",
+          "tiktok.com",
+          "linkedin.com",
+          "facebook.com",
+          "docs.google.com",
+          "drive.google.com",
+          "google.com"
+        ];
+        return !skipHosts.some(h => host === h || host.endsWith("." + h));
+      } catch {
+        return false;
+      }
+    }
+
     function loadArtefacts() {
       if (artefactsLoaded) return Promise.resolve(artefactRecords);
       if (artefactsPromise) return artefactsPromise;
@@ -578,15 +609,39 @@
         const card = document.createElement("article");
         card.className = "flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm";
 
-        const art = document.createElement("div");
-        art.className = "placeholder-art flex h-36 items-center justify-center";
-        const icon = document.createElement("i");
-        icon.setAttribute("data-lucide", "file-text");
-        icon.setAttribute("aria-hidden", "true");
-        icon.className = "h-8 w-8";
-        icon.style.color = "rgba(2,70,56,.45)";
-        art.append(icon);
+        // ----- Media -----
+        const media = document.createElement("div");
+        media.className = "h-48 w-full overflow-hidden";
 
+        if (isWebsiteUrl(item.url)) {
+          const img = document.createElement("img");
+          img.className = "h-48 w-full object-cover";
+          img.loading = "lazy";
+          img.alt = `Website preview of ${item.title || "artefact"}`;
+          img.referrerPolicy = "no-referrer";
+          img.src = websitePreviewUrl(item.url);
+          img.onerror = () => {
+            if (!img.parentNode) return;
+            const fallback = document.createElement("div");
+            fallback.className =
+              "flex h-48 items-center justify-center px-6 text-center text-sm font-semibold";
+            fallback.style.background = "linear-gradient(135deg,#dce6ed,#f4efe3)";
+            fallback.style.color = "var(--tdg-green)";
+            fallback.textContent = "Preview unavailable — click to open artefact";
+            img.replaceWith(fallback);
+          };
+          media.append(img);
+        } else {
+          media.className = "placeholder-art flex h-48 items-center justify-center";
+          const icon = document.createElement("i");
+          icon.setAttribute("data-lucide", "file-text");
+          icon.setAttribute("aria-hidden", "true");
+          icon.className = "h-8 w-8";
+          icon.style.color = "rgba(2,70,56,.45)";
+          media.append(icon);
+        }
+
+        // ----- Body -----
         const body = document.createElement("div");
         body.className = "flex flex-1 flex-col p-5";
 
@@ -620,8 +675,9 @@
         description.className = "mt-2 text-sm leading-relaxed text-slate-600";
         description.textContent = item.description || "No description provided.";
 
+        // ----- Footer (pinned to bottom) -----
         const footer = document.createElement("div");
-        footer.className = "mt-4 border-t border-slate-100 pt-4";
+        footer.className = "mt-auto border-t border-slate-100 pt-4";
 
         if (item.url) {
           const link = document.createElement("a");
@@ -640,7 +696,7 @@
         }
 
         body.append(meta, heading, description, footer);
-        card.append(art, body);
+        card.append(media, body);
         grid.append(card);
       });
 
@@ -748,10 +804,6 @@
     // ============================================================
     // CCCH9051 website galleries (from CSV)
     // ============================================================
-    function websitePreviewUrl(url, width = 600) {
-      return `https://s.wordpress.com/mshots/v1/${encodeURIComponent(url)}?w=${width}`;
-    }
-
     async function loadDigitalGalleries() {
       if (digitalGalleryLoaded || digitalGalleryLoading) return;
 
